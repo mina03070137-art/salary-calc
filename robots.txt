@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://salary-calc.mina-030701-37.workers.dev/sitemap.xml

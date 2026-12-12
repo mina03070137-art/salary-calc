@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Take-Home Pay Calculator | Salary After Tax &amp; Paycheck Calculator</title>
+  <meta name="description" id="metaDesc" content="Free take-home pay calculator. Enter your gross salary to estimate federal income tax, Social Security and Medicare, and see your net pay per year, month and paycheck. 年収から手取り額・所得税・住民税・社会保険料を計算する手取りシミュレーションにも対応。100% in your browser." />
+  <meta name="keywords" content="Take Home Pay Calculator, Salary After Tax Calculator, Paycheck Calculator, Net Pay Calculator, 年収 手取り 計算, 手取り シミュレーション, 額面 手取り 早見表, 手取り 計算" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0f2a4a" />
+  <!-- Canonical & language alternates (absolute URLs). Replace the domain below if you deploy elsewhere. -->
+  <link rel="canonical" id="canonical" href="https://salary-calc.mina-030701-37.workers.dev/" />
+  <link rel="alternate" hreflang="en" href="https://salary-calc.mina-030701-37.workers.dev/?lang=en" />
+  <link rel="alternate" hreflang="ja" href="https://salary-calc.mina-030701-37.workers.dev/?lang=ja" />
+  <link rel="alternate" hreflang="x-default" href="https://salary-calc.mina-030701-37.workers.dev/" />
+  <link rel="sitemap" type="application/xml" href="https://salary-calc.mina-030701-37.workers.dev/sitemap.xml" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" id="ogUrl" content="https://salary-calc.mina-030701-37.workers.dev/" />
+  <meta property="og:site_name" content="Take-Home Pay &amp; Income Tax Calculator" />
+  <meta property="og:title" id="ogTitle" content="Take-Home Pay &amp; Income Tax Calculator" />
+  <meta property="og:description" id="ogDesc" content="See your net pay after federal tax, Social Security and Medicare. 年収から手取りを一瞬で計算。Free, private, browser-only." />
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+
+  <!-- Language detection before paint (avoids flashing the wrong language) + canonical for language URLs -->
+  <script>
+    (function () {
+      var SITE = 'https://salary-calc.mina-030701-37.workers.dev/';
+      var q = new URLSearchParams(location.search).get('lang');
+      var lang = (q === 'ja' || q === 'en') ? q : ((navigator.language || 'en').toLowerCase().indexOf('ja') === 0 ? 'ja' : 'en');
+      document.documentElement.lang = lang;
+      if (q === 'ja' || q === 'en') {
+        var url = SITE + '?lang=' + q;
+        document.getElementById('canonical').href = url;
+        document.getElementById('ogUrl').setAttribute('content', url);
+      }
+    })();
+  </script>
+
+  <!-- Tailwind CSS (Play CDN, no build step) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: { 50: '#f1f5fb', 100: '#dde7f4', 200: '#b9cbe6', 500: '#2b5a91', 600: '#1f4775', 700: '#17375e', 800: '#0f2a4a', 900: '#0a1d35' }
+          },
+          fontFamily: {
+            sans: ['Inter', '"Hiragino Sans"', '"Hiragino Kaku Gothic ProN"', '"Noto Sans JP"', 'Meiryo', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+
+  <style>
+    html[lang="ja"] .lang-en, html[lang="en"] .lang-ja { display: none !important; }
+    input[type=number]::-webkit-inner-spin-button { opacity: .4; }
+    .seg-btn[aria-pressed="true"] { background: #0f2a4a; color: #fff; border-color: #0f2a4a; }
+    details > summary { list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    details[open] > summary .chev { transform: rotate(180deg); }
+    .chev { transition: transform .2s; }
+    input[type=range] { accent-color: #10b981; }
+    .article h2 { font-size: 1.5rem; font-weight: 700; color: #0f2a4a; margin: 2.5rem 0 1rem; padding-left: .75rem; border-left: 4px solid #10b981; line-height: 1.4; }
+    .article h3 { font-size: 1.15rem; font-weight: 700; color: #17375e; margin: 1.75rem 0 .5rem; }
+    .article p { margin: .75rem 0; line-height: 1.9; color: #334155; }
+    .article ul, .article ol { margin: .75rem 0 .75rem 1.5rem; line-height: 1.9; color: #334155; }
+    .article ul { list-style: disc; } .article ol { list-style: decimal; }
+    .article table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .92rem; }
+    .article th, .article td { border: 1px solid #e2e8f0; padding: .55rem .7rem; text-align: left; vertical-align: top; }
+    .article th { background: #f1f5fb; color: #0f2a4a; }
+    .article .tbl-wrap { overflow-x: auto; }
+    .formula { background: #0f2a4a; color: #e2f7ef; border-radius: .75rem; padding: 1rem 1.25rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; white-space: nowrap; margin: 1rem 0; font-size: .9rem; line-height: 1.8; }
+    .tip { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: .75rem; padding: .9rem 1.1rem; margin: 1rem 0; color: #065f46; }
+    #quickTable tr.is-current td { background: #ecfdf5; font-weight: 700; }
+  </style>
+
+  <!-- Structured data: WebApplication (updated per language by js/app.js). FAQPage is generated by js/app.js from the visible FAQ. -->
+  <script type="application/ld+json" id="ld-webapp">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Take-Home Pay & Income Tax Calculator / 手取り給与・税金シミュレーター",
+    "alternateName": ["Take Home Pay Calculator", "Salary After Tax Calculator", "Paycheck Calculator", "年収 手取り 計算", "手取り シミュレーション"],
+    "applicationCategory": "FinanceApplication",
+    "operatingSystem": "Any (web browser)",
+    "browserRequirements": "Requires JavaScript",
+    "url": "https://salary-calc.mina-030701-37.workers.dev/",
+    "inLanguage": ["en", "ja"],
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "US federal income tax, Social Security and Medicare (FICA) estimate",
+      "Net pay per year, month, bi-weekly and weekly paycheck",
+      "Japan income tax, resident tax and social insurance estimate",
+      "Salary-to-take-home quick reference table",
+      "Doughnut and bar charts of the salary breakdown",
+      "Shareable URL, no data sent to any server"
+    ]
+  }
+  </script>
+</head>
+
+<body class="overflow-x-hidden bg-slate-50 text-slate-800 font-sans antialiased">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <a href="./" class="flex items-center gap-2 min-w-0">
+        <img src="favicon.svg" alt="" class="w-9 h-9 shrink-0" width="36" height="36" />
+        <span class="font-bold text-navy-800 truncate text-sm sm:text-base">
+          <span class="lang-en">Take-Home Pay Calculator</span><span class="lang-ja">手取り給与・税金シミュレーター</span>
+        </span>
+      </a>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="hidden sm:inline-flex items-center rounded-full bg-navy-50 text-navy-700 text-xs font-semibold px-2.5 py-1">
+          <span class="lang-en">$ USD · US tax</span><span class="lang-ja">¥ 円 · 日本の税制</span>
+        </span>
+        <button type="button" id="langToggle" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold transition" aria-label="Switch language / 言語切替">
+          <span class="lang-en">日本語</span><span class="lang-ja">English</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="bg-gradient-to-br from-navy-800 via-navy-700 to-navy-600 text-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-10 pb-14 sm:pt-12 sm:pb-16">
+      <h1 class="text-2xl sm:text-4xl font-bold leading-tight">
+        <span class="lang-en">Take-Home Pay &amp; Salary After Tax Calculator</span>
+        <span class="lang-ja">年収 手取り計算シミュレーター</span>
+      </h1>
+      <p class="mt-3 text-navy-100 max-w-3xl text-sm sm:text-base">
+        <span class="lang-en">Enter your gross salary to estimate federal income tax, Social Security and Medicare, and see your net paycheck per year, month, bi-weekly and week.</span>
+        <span class="lang-ja">額面年収を入力するだけで、所得税・住民税・社会保険料（健康保険・厚生年金・雇用保険）を概算し、年間・月々の手取り額と手取り率をリアルタイムで表示します。</span>
+      </p>
+      <p class="mt-4 inline-flex items-center gap-2 text-xs sm:text-sm bg-white/10 rounded-full px-3 py-1">
+        <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2zm10-10V7a4 4 0 0 0-8 0v4h8z"/></svg>
+        <span class="lang-en">100% in your browser. Nothing is sent to any server.</span>
+        <span class="lang-ja">計算はすべてブラウザ内で完結。データは外部に送信されません</span>
+      </p>
+    </div>
+  </section>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 -mt-8 pb-16">
+    <div class="grid lg:grid-cols-12 gap-6">
+      <!-- ============ Inputs ============ -->
+      <section class="lg:col-span-4 min-w-0" aria-labelledby="inputsTitle">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 lg:sticky lg:top-20">
+          <h2 id="inputsTitle" class="text-lg font-bold text-navy-800 mb-4">
+            <span class="lang-en">Your salary</span><span class="lang-ja">給与の条件</span>
+          </h2>
+
+          <!-- Japan inputs -->
+          <form id="formJP" class="lang-ja space-y-5" novalidate onsubmit="return false">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="jpIncome" class="text-sm font-semibold text-slate-700">額面年収（税込・賞与込み）</label>
+                <div class="flex rounded-md border border-slate-300 overflow-hidden text-xs font-semibold" role="group" aria-label="単位">
+                  <button type="button" class="seg-btn px-2.5 py-1 border-r border-slate-300" data-unit="man" aria-pressed="true">万円</button>
+                  <button type="button" class="seg-btn px-2.5 py-1" data-unit="yen" aria-pressed="false">円</button>
+                </div>
+              </div>
+              <div class="relative">
+                <input id="jpIncome" type="number" inputmode="decimal" min="0" step="any" class="w-full pl-3 pr-14 py-2.5 rounded-lg border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-right font-semibold text-lg" />
+                <span id="jpUnitLabel" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">万円</span>
+              </div>
+              <p id="jpIncomeHint" class="text-xs text-slate-500 mt-1 text-right"></p>
+              <input id="jpIncomeRange" type="range" min="100" max="2000" step="10" class="w-full mt-1" aria-label="額面年収スライダー（万円）" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="jpBonus" class="text-sm font-semibold text-slate-700">ボーナス比率（年収に占める賞与）</label>
+                <span class="text-sm font-bold text-navy-800"><span id="jpBonusVal">20</span>%</span>
+              </div>
+              <input id="jpBonus" type="range" min="0" max="50" step="1" class="w-full" />
+              <p id="jpBonusHint" class="text-xs text-slate-500 mt-1"></p>
+            </div>
+
+            <div>
+              <span class="block text-sm font-semibold text-slate-700 mb-1">年齢（介護保険料の判定）</span>
+              <div class="grid grid-cols-2 rounded-lg border border-slate-300 overflow-hidden text-sm font-semibold" role="group">
+                <button type="button" class="seg-btn px-2 py-2.5 border-r border-slate-300" data-age="0" aria-pressed="true">40歳未満</button>
+                <button type="button" class="seg-btn px-2 py-2.5" data-age="1" aria-pressed="false">40歳以上</button>
+              </div>
+              <p class="text-xs text-slate-500 mt-1">40〜64歳は介護保険料（第2号被保険者）が加算されます。</p>
+            </div>
+
+            <div>
+              <label for="jpDep" class="block text-sm font-semibold text-slate-700 mb-1">扶養人数（16歳以上の扶養親族・配偶者）</label>
+              <div class="flex items-stretch gap-2">
+                <button type="button" class="dep-step w-11 rounded-lg border border-slate-300 hover:bg-slate-50 text-lg font-bold text-navy-800" data-step="-1" aria-label="減らす">−</button>
+                <input id="jpDep" type="number" inputmode="numeric" min="0" max="10" step="1" class="flex-1 min-w-0 px-3 py-2.5 rounded-lg border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-center font-semibold" />
+                <button type="button" class="dep-step w-11 rounded-lg border border-slate-300 hover:bg-slate-50 text-lg font-bold text-navy-800" data-step="1" aria-label="増やす">＋</button>
+              </div>
+              <p class="text-xs text-slate-500 mt-1">一般の扶養控除（所得税38万円・住民税33万円／人）として計算します。</p>
+            </div>
+          </form>
+
+          <!-- US inputs -->
+          <form id="formUS" class="lang-en space-y-5" novalidate onsubmit="return false">
+            <div>
+              <label for="usGross" class="block text-sm font-semibold text-slate-700 mb-1">Gross annual salary</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">$</span>
+                <input id="usGross" type="number" inputmode="decimal" min="0" step="any" class="w-full pl-8 pr-3 py-2.5 rounded-lg border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-right font-semibold text-lg" />
+              </div>
+              <input id="usGrossRange" type="range" min="10000" max="400000" step="1000" class="w-full mt-2" aria-label="Gross annual salary slider" />
+            </div>
+
+            <div>
+              <span class="block text-sm font-semibold text-slate-700 mb-1">Pay frequency</span>
+              <div class="grid grid-cols-3 rounded-lg border border-slate-300 overflow-hidden text-sm font-semibold" role="group">
+                <button type="button" class="seg-btn px-1 py-2.5 border-r border-slate-300" data-freq="monthly" aria-pressed="false">Monthly</button>
+                <button type="button" class="seg-btn px-1 py-2.5 border-r border-slate-300" data-freq="biweekly" aria-pressed="true">Biweekly</button>
+                <button type="button" class="seg-btn px-1 py-2.5" data-freq="weekly" aria-pressed="false">Weekly</button>
+              </div>
+            </div>
+
+            <div>
+              <span class="block text-sm font-semibold text-slate-700 mb-1">Filing status</span>
+              <div class="grid grid-cols-2 rounded-lg border border-slate-300 overflow-hidden text-sm font-semibold" role="group">
+                <button type="button" class="seg-btn px-2 py-2.5 border-r border-slate-300" data-fs="single" aria-pressed="true">Single</button>
+                <button type="button" class="seg-btn px-2 py-2.5" data-fs="married" aria-pressed="false">Married (joint)</button>
+              </div>
+            </div>
+
+            <details class="rounded-xl border border-slate-200 bg-slate-50" id="usAdvanced">
+              <summary class="cursor-pointer flex items-center justify-between px-3 py-2.5 text-sm font-semibold text-navy-800">
+                Optional: 401(k) &amp; state tax
+                <svg class="chev w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg>
+              </summary>
+              <div class="px-3 pb-3 space-y-3">
+                <div>
+                  <label for="us401k" class="block text-xs font-semibold text-slate-700 mb-1">Pre-tax 401(k) contribution (% of salary)</label>
+                  <div class="relative">
+                    <input id="us401k" type="number" inputmode="decimal" min="0" max="100" step="0.5" class="w-full pl-3 pr-8 py-2 rounded-lg border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-right font-semibold bg-white" />
+                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">%</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-1">Capped at the 2026 employee limit of $24,500.</p>
+                </div>
+                <div>
+                  <label for="usState" class="block text-xs font-semibold text-slate-700 mb-1">State &amp; local income tax (flat %, optional)</label>
+                  <div class="relative">
+                    <input id="usState" type="number" inputmode="decimal" min="0" max="20" step="0.1" class="w-full pl-3 pr-8 py-2 rounded-lg border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-right font-semibold bg-white" />
+                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">%</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-1">0% for TX, FL, WA, NV and other no-income-tax states.</p>
+                </div>
+              </div>
+            </details>
+          </form>
+
+          <div class="flex gap-2 pt-5">
+            <button type="button" id="shareBtn" class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-navy-800 hover:bg-navy-700 text-white font-semibold text-sm transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2m-6 12h8a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2z"/></svg>
+              <span class="lang-en">Copy share link</span><span class="lang-ja">条件付きURLをコピー</span>
+            </button>
+            <button type="button" id="resetBtn" class="px-4 py-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-600 font-semibold text-sm">
+              <span class="lang-en">Reset</span><span class="lang-ja">リセット</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ Results ============ -->
+      <section class="lg:col-span-8 min-w-0 space-y-6" aria-live="polite">
+        <!-- Headline -->
+        <div class="rounded-2xl p-5 sm:p-7 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/20">
+          <p class="text-sm font-semibold uppercase tracking-wide text-emerald-100">
+            <span class="lang-en">Net take-home pay (annual)</span><span class="lang-ja">年間の手取り額</span>
+          </p>
+          <p class="mt-1 flex flex-wrap items-baseline gap-x-3">
+            <span id="rNetAnnual" class="text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight">—</span>
+            <span id="rNetAnnualSub" class="text-emerald-100 font-semibold"></span>
+          </p>
+          <p id="rHeadline" class="mt-3 text-sm sm:text-base text-emerald-50"></p>
+        </div>
+
+        <!-- KPI tiles -->
+        <div id="tiles" class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4"></div>
+
+        <!-- Ad slot 1: directly below the results -->
+        <aside class="ad-slot rounded-2xl border-2 border-dashed border-slate-300 bg-white p-3" aria-label="Advertisement">
+          <p class="text-[11px] tracking-wider text-slate-400 font-semibold mb-2">広告 / Sponsored</p>
+          <div id="ad-slot-results" class="min-h-[90px] flex items-center justify-center text-slate-300 text-sm">
+            <!-- ▼ Adsterra native banner code here / ここにAdsterraのネイティブバナー広告コードを貼り付け ▼ -->
+            <span>Ad space</span>
+            <!-- ▲ ここまで ▲ -->
+          </div>
+        </aside>
+
+        <!-- Charts -->
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <h3 class="font-bold text-navy-800"><span class="lang-en">Where your salary goes</span><span class="lang-ja">額面年収の内訳</span></h3>
+            <p class="text-xs text-slate-500"><span class="lang-en">Take-home pay vs. taxes vs. payroll deductions</span><span class="lang-ja">手取り額 vs 税金 vs 社会保険料</span></p>
+            <div class="relative mx-auto mt-4 h-56 w-56">
+              <canvas id="donutChart" role="img" aria-label="Salary breakdown doughnut chart"></canvas>
+              <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span class="text-xs text-slate-500"><span class="lang-en">Take-home</span><span class="lang-ja">手取り率</span></span>
+                <span id="donutCenter" class="text-2xl font-extrabold text-navy-800 tabular-nums">—</span>
+              </div>
+            </div>
+            <ul id="donutLegend" class="mt-4 space-y-1.5 text-sm"></ul>
+          </div>
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <h3 class="font-bold text-navy-800"><span class="lang-en">Deductions by item</span><span class="lang-ja">天引き額の項目別内訳</span></h3>
+            <p class="text-xs text-slate-500"><span class="lang-en">Annual amount of each tax and payroll deduction</span><span class="lang-ja">税金・社会保険料の年間金額</span></p>
+            <div class="relative mt-4 h-72">
+              <canvas id="barChart" role="img" aria-label="Deductions bar chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Breakdown table -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 pt-5 pb-3">
+            <h3 class="font-bold text-navy-800"><span class="lang-en">Detailed breakdown</span><span class="lang-ja">計算結果の詳細</span></h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-navy-50 text-navy-800">
+                <tr id="breakdownHead"></tr>
+              </thead>
+              <tbody id="breakdownBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <p id="breakdownNote" class="px-5 py-3 text-xs text-slate-500 border-t border-slate-100"></p>
+        </div>
+
+        <!-- Quick reference table (accordion) -->
+        <details id="quickDetails" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <summary class="cursor-pointer flex items-center justify-between gap-3 p-5">
+            <span>
+              <span class="block font-bold text-navy-800"><span class="lang-en">Take-home pay by salary: quick reference table ($40k–$250k)</span><span class="lang-ja">年収別 手取り早見表（年収300万〜1,500万円）</span></span>
+              <span class="block text-xs text-slate-500 mt-0.5"><span class="lang-en">Uses your current filing status, 401(k) and state settings. Tap to open.</span><span class="lang-ja">現在の年齢・扶養人数・ボーナス比率の条件で計算します。タップで開閉。</span></span>
+            </span>
+            <svg class="chev w-5 h-5 shrink-0 text-navy-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg>
+          </summary>
+          <div class="overflow-x-auto border-t border-slate-100">
+            <table id="quickTable" class="w-full text-sm whitespace-nowrap">
+              <thead class="bg-navy-50 text-navy-800"><tr id="quickHead"></tr></thead>
+              <tbody id="quickBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <!-- ============ Article (SEO) ============ -->
+    <div class="mt-14 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-10">
+      <!-- ---------- Japanese article ---------- -->
+      <article class="article lang-ja max-w-4xl mx-auto" lang="ja">
+        <h2 style="margin-top:0">年収から手取りを計算する方法｜額面と手取りの違い</h2>
+        <p><strong>手取り</strong>とは、会社から支払われる給与の総額（<strong>額面</strong>）から、所得税・住民税といった<strong>税金</strong>と、健康保険・厚生年金・雇用保険などの<strong>社会保険料</strong>を差し引いた、実際に銀行口座に振り込まれる金額のことです。一般的な会社員の場合、手取りは額面年収の<strong>おおよそ70〜80%</strong>が目安で、年収が上がるほど所得税の累進課税によって手取り率は下がっていきます。</p>
+        <p>このページの「年収 手取り計算シミュレーター」は、額面年収・ボーナス比率・年齢・扶養人数を入力するだけで、天引きされる金額を項目ごとに自動で計算し、年間手取り額・月平均の手取り額・手取り率をすぐに確認できます。</p>
+
+        <h3>手取り額の計算式</h3>
+        <div class="formula">
+          手取り額 = 額面年収 −（社会保険料 ＋ 所得税 ＋ 住民税）<br />
+          社会保険料 = 健康保険料 ＋ 介護保険料（40歳以上）＋ 厚生年金保険料 ＋ 雇用保険料<br />
+          所得税 =（給与所得 − 社会保険料控除 − 基礎控除 − 扶養控除）× 税率 × 1.021<br />
+          住民税 =（給与所得 − 各種控除）× 10% − 調整控除 ＋ 均等割
+        </div>
+
+        <h3>1. 社会保険料（健康保険・厚生年金・雇用保険）</h3>
+        <p>社会保険料は、毎月の給与（標準報酬月額）と賞与（標準賞与額）に保険料率を掛けて計算し、会社と従業員で折半します。本シミュレーターでは次の料率（従業員負担分）を使って概算しています。</p>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>項目</th><th>従業員負担の料率（目安）</th><th>上限など</th></tr></thead>
+            <tbody>
+              <tr><td>健康保険</td><td>4.955%（協会けんぽ東京支部 9.91%の折半）</td><td>標準報酬月額 139万円、賞与は年度累計573万円まで</td></tr>
+              <tr><td>介護保険</td><td>0.795%（40〜64歳のみ）</td><td>健康保険と同じ</td></tr>
+              <tr><td>子ども・子育て支援金</td><td>約0.115%（2026年度から徴収開始）</td><td>健康保険と同じ</td></tr>
+              <tr><td>厚生年金</td><td>9.15%（18.3%の折半）</td><td>標準報酬月額 65万円、賞与は1回150万円まで</td></tr>
+              <tr><td>雇用保険</td><td>0.55%（一般の事業）</td><td>上限なし（賃金総額に対して）</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>健康保険料率は加入している健康保険組合や都道府県によって異なります。大企業の健康保険組合では協会けんぽより低い料率のことも多く、その場合は実際の手取りがやや多くなります。</p>
+
+        <h3>2. 所得税</h3>
+        <p>所得税は、額面年収から<strong>給与所得控除</strong>を引いて「給与所得」を求め、さらに社会保険料控除・基礎控除・扶養控除などを差し引いた<strong>課税所得</strong>に、5%〜45%の累進税率を掛けて計算します。さらに2037年まで、所得税額の2.1%の<strong>復興特別所得税</strong>が上乗せされます。2025年（令和7年）の税制改正で給与所得控除の最低額が65万円に、基礎控除が所得に応じて最大95万円に引き上げられており、本シミュレーターはこれを反映しています。</p>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>課税所得</th><th>税率</th><th>控除額</th></tr></thead>
+            <tbody>
+              <tr><td>195万円以下</td><td>5%</td><td>0円</td></tr>
+              <tr><td>195万円超〜330万円以下</td><td>10%</td><td>97,500円</td></tr>
+              <tr><td>330万円超〜695万円以下</td><td>20%</td><td>427,500円</td></tr>
+              <tr><td>695万円超〜900万円以下</td><td>23%</td><td>636,000円</td></tr>
+              <tr><td>900万円超〜1,800万円以下</td><td>33%</td><td>1,536,000円</td></tr>
+              <tr><td>1,800万円超〜4,000万円以下</td><td>40%</td><td>2,796,000円</td></tr>
+              <tr><td>4,000万円超</td><td>45%</td><td>4,796,000円</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>3. 住民税</h3>
+        <p>住民税は、課税所得に一律10%（市町村民税6%＋道府県民税4%）を掛けた<strong>所得割</strong>と、定額の<strong>均等割</strong>（森林環境税1,000円を含め年5,000円が標準）の合計です。住民税の基礎控除は43万円、扶養控除は33万円で、所得税とは控除額が異なります。なお住民税は<strong>前年の所得</strong>に対して課税され、翌年6月から天引きされるため、新卒1年目は住民税がかからず手取りが多く見えます。本シミュレーターは「前年と同じ年収」と仮定して計算しています。</p>
+
+        <h3>年収別の手取りの目安（早見表の見方）</h3>
+        <p>上の<strong>「年収別 手取り早見表」</strong>を開くと、額面年収300万円から1,500万円まで、50万円刻みの手取り額・月額・所得税・住民税・社会保険料・手取り率を一覧で確認できます。早見表は入力中の年齢・扶養人数・ボーナス比率の条件で再計算されるため、ご自身の状況に近い「額面 手取り 早見表」として使えます。例えば年収が上がると、課税所得が330万円・695万円を超えたあたりで所得税率が一段上がり、手取り率の下がり方が大きくなる様子がわかります。</p>
+
+        <!-- Ad slot 2: middle of the article -->
+        <aside class="ad-slot not-prose my-8 rounded-2xl border-2 border-dashed border-slate-300 bg-white p-3" aria-label="広告">
+          <p class="text-[11px] tracking-wider text-slate-400 font-semibold mb-2" style="margin:0 0 .5rem">広告 / Sponsored</p>
+          <div id="ad-slot-article-ja" class="min-h-[90px] flex items-center justify-center text-slate-300 text-sm">
+            <!-- ▼ Adsterra native banner code here / ここにAdsterraのネイティブバナー広告コードを貼り付け ▼ -->
+            <span>Ad space</span>
+            <!-- ▲ ここまで ▲ -->
+          </div>
+        </aside>
+
+        <h2>手取りを増やす節税方法</h2>
+        <p>額面年収が同じでも、制度を上手に使えば税金を減らし、実質的な手取りや資産を増やすことができます。代表的な方法を紹介します。</p>
+        <h3>iDeCo（個人型確定拠出年金）</h3>
+        <p>iDeCoは掛金の<strong>全額が所得控除（小規模企業共済等掛金控除）</strong>になるため、所得税と住民税が直接減ります。例えば所得税率10%の人が年間24万円（月2万円）を拠出すると、所得税約2.4万円＋住民税約2.4万円、合計<strong>約4.8万円</strong>の節税になります。運用益も非課税で、受取時にも退職所得控除・公的年金等控除が使えます。ただし原則60歳まで引き出せない点に注意しましょう。</p>
+        <h3>新NISA（少額投資非課税制度）</h3>
+        <p>NISAは掛金が所得控除にはならないため手取りそのものは増えませんが、年間360万円（生涯1,800万円）までの投資の<strong>運用益・配当が非課税</strong>になります。通常は利益に約20.315%の税金がかかるため、長期の資産形成では大きな差になります。いつでも売却できる柔軟さがあり、iDeCoと組み合わせるのが定番です。</p>
+        <h3>ふるさと納税</h3>
+        <p>ふるさと納税は、自治体に寄附すると<strong>自己負担2,000円を除いた金額</strong>が所得税・住民税から控除され、さらに返礼品を受け取れる制度です。手取り額は増えませんが、翌年の住民税が減るため実質的に生活費を節約できます。控除上限額は年収や家族構成で変わるため、本シミュレーターの所得税・住民税の結果を目安に、上限額シミュレーションで確認しましょう。会社員で寄附先が5自治体以内なら「ワンストップ特例」で確定申告も不要です。</p>
+        <h3>その他の控除</h3>
+        <ul>
+          <li><strong>生命保険料控除・地震保険料控除</strong>：年末調整で申告すれば所得税・住民税が軽減されます。</li>
+          <li><strong>医療費控除・セルフメディケーション税制</strong>：年間の医療費が10万円（所得の5%）を超えた場合などに確定申告で還付を受けられます。</li>
+          <li><strong>住宅ローン控除</strong>：年末のローン残高の0.7%が所得税（引ききれない分は住民税の一部）から差し引かれます。</li>
+          <li><strong>配偶者控除・扶養控除の確認</strong>：扶養家族がいる場合は年末調整の申告漏れがないか確認しましょう。</li>
+        </ul>
+        <div class="tip">💡 ポイント：所得控除は「税率が高い人ほど節税効果が大きい」のが特徴です。年収が高い方ほどiDeCoやふるさと納税のメリットが大きくなります。</div>
+
+        <h2>手取り計算でよくある疑問・注意点</h2>
+        <ul>
+          <li><strong>40歳から手取りが減る</strong>：40歳になった月から介護保険料（約0.8%）が加わるため、同じ年収でも手取りが少し減ります。</li>
+          <li><strong>ボーナスが多いと手取りは変わる？</strong>：年収が同じなら税額はほぼ同じですが、厚生年金の標準報酬月額の上限（65万円）を超える高年収の場合、賞与比率によって社会保険料が変わります。</li>
+          <li><strong>年収の壁</strong>：パート・アルバイトの場合、所得税がかかり始める「年収の壁」は2025年改正で103万円から160万円に引き上げられました。社会保険の扶養（130万円）や加入要件（106万円）は別のルールです。</li>
+          <li><strong>残業代・手当</strong>：残業代や各種手当も額面年収に含まれます（通勤手当は所得税非課税ですが社会保険料の対象です）。</li>
+        </ul>
+
+        <h2>よくある質問（FAQ）</h2>
+        <div class="space-y-3 faq-list" data-faq-lang="ja" style="margin-top:1rem">
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">年収500万円の手取りはいくらですか？<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">独身・40歳未満・扶養なしの会社員の場合、年収500万円の手取りはおよそ390万円前後（手取り率約78%）が目安です。社会保険料が約74万円、所得税が約12万円、住民税が約24万円差し引かれます。加入している健康保険や各種控除によって数万円単位で変わります。</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">手取りは額面の何割くらいですか？<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">一般的な会社員では額面の70〜80%程度です。年収300万円前後では約80%、年収1,000万円では約71%、年収1,500万円では約67%と、所得税の累進課税によって年収が高いほど手取り率は下がります。</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">月の手取りはどうやって計算しますか？<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">年間手取り額を12で割ったものが「月平均の手取り」です。ボーナスがある場合、毎月の給与の手取りはそれより少なくなります。本シミュレーターでは、ボーナス比率から毎月の給与の手取り目安とボーナス1回あたりの手取り目安も表示しています。</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">住民税が1年目にかからないのはなぜですか？<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">住民税は前年1〜12月の所得に対して課税され、翌年6月から天引きが始まるためです。新卒1年目は前年の所得がほとんどないため住民税がかからず、2年目の6月から住民税の分だけ手取りが減ります。</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">iDeCoやふるさと納税で手取りは増えますか？<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">iDeCoは掛金が全額所得控除になるため、所得税・住民税が減って税負担が軽くなります（掛金自体は60歳まで引き出せません）。ふるさと納税は手取り額は増えませんが、自己負担2,000円で返礼品を受け取れ、翌年の住民税が減るため実質的な節約になります。</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">計算結果は給与明細と一致しますか？<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">本シミュレーターは概算です。実際の給与明細は、標準報酬月額の等級、加入している健康保険組合の料率、源泉徴収税額表、通勤手当、生命保険料控除などの年末調整、前年所得に基づく住民税などによって異なります。正確な金額は給与明細や勤務先・税務署にご確認ください。</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">入力したデータは送信・保存されますか？<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">いいえ。計算はすべてお使いのブラウザ内（JavaScript）で行い、サーバーへの送信やデータベースへの保存は一切行いません。共有用URLは入力条件をURLに含めるだけです。</div>
+          </details>
+        </div>
+      </article>
+
+      <!-- ---------- English article ---------- -->
+      <article class="article lang-en max-w-4xl mx-auto" lang="en">
+        <h2 style="margin-top:0">How to Calculate Your Take-Home Pay (Salary After Tax)</h2>
+        <p><strong>Take-home pay</strong>, also called <strong>net pay</strong>, is the money that actually lands in your bank account after taxes and payroll deductions are withheld from your <strong>gross pay</strong>. For most US employees, take-home pay is roughly <strong>70–80% of gross salary</strong>, depending on income, filing status, state, and pre-tax benefits like a 401(k).</p>
+        <p>This <strong>take home pay calculator</strong> estimates your 2026 federal income tax, Social Security and Medicare (FICA), and optional state income tax, then shows your net pay per year, month, bi-weekly and weekly paycheck, all instantly and privately in your browser. Use it as a <strong>salary after tax calculator</strong> when comparing job offers, or as a <strong>paycheck calculator</strong> to plan your budget.</p>
+
+        <h3>The take-home pay formula</h3>
+        <div class="formula">
+          Net pay = Gross salary − Federal income tax − FICA − State/local tax − Pre-tax deductions<br />
+          Federal taxable income = Gross − Pre-tax 401(k) − Standard deduction<br />
+          FICA = Social Security (6.2% up to wage base) + Medicare (1.45% + 0.9% above threshold)
+        </div>
+
+        <h3>1. Federal income tax (2026 brackets)</h3>
+        <p>The US uses a progressive tax system: each slice of taxable income is taxed at its own rate, so moving into a higher bracket only raises the tax on the dollars above that threshold. Taxable income is your gross pay minus pre-tax contributions and the <strong>standard deduction</strong> ($16,100 for single filers and $32,200 for married couples filing jointly in 2026).</p>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Rate</th><th>Single: taxable income</th><th>Married filing jointly</th></tr></thead>
+            <tbody>
+              <tr><td>10%</td><td>$0 – $12,400</td><td>$0 – $24,800</td></tr>
+              <tr><td>12%</td><td>$12,401 – $50,400</td><td>$24,801 – $100,800</td></tr>
+              <tr><td>22%</td><td>$50,401 – $105,700</td><td>$100,801 – $211,400</td></tr>
+              <tr><td>24%</td><td>$105,701 – $201,775</td><td>$211,401 – $403,550</td></tr>
+              <tr><td>32%</td><td>$201,776 – $256,225</td><td>$403,551 – $512,450</td></tr>
+              <tr><td>35%</td><td>$256,226 – $640,600</td><td>$512,451 – $768,700</td></tr>
+              <tr><td>37%</td><td>Over $640,600</td><td>Over $768,700</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2. FICA: Social Security and Medicare</h3>
+        <p>FICA taxes fund Social Security and Medicare and are withheld from every paycheck. Employees pay <strong>6.2% Social Security</strong> on wages up to the 2026 wage base of <strong>$184,500</strong>, plus <strong>1.45% Medicare</strong> on all wages. An <strong>Additional Medicare Tax of 0.9%</strong> applies to wages above $200,000 (single) or $250,000 (married filing jointly). Traditional 401(k) contributions lower your income tax but <em>not</em> your FICA tax.</p>
+
+        <h3>3. State and local income tax</h3>
+        <p>Most states also tax wages, from 0% in states like Texas, Florida, Washington, Nevada, Tennessee and South Dakota, to over 10% at the top brackets in California and New York. Because state rules vary widely, this calculator lets you enter an approximate flat state + local rate under the optional settings.</p>
+
+        <h3>Paychecks by pay frequency</h3>
+        <p>Your annual net pay is divided by the number of pay periods: <strong>12</strong> for monthly, <strong>26</strong> for bi-weekly and <strong>52</strong> for weekly pay. With bi-weekly pay, two months a year contain three paychecks, a nice bonus for budgeting. Open the <strong>quick reference table</strong> above to compare take-home pay from $40,000 to $250,000 instantly.</p>
+
+        <!-- Ad slot 2: middle of the article -->
+        <aside class="ad-slot my-8 rounded-2xl border-2 border-dashed border-slate-300 bg-white p-3" aria-label="Advertisement">
+          <p class="text-[11px] tracking-wider text-slate-400 font-semibold" style="margin:0 0 .5rem">広告 / Sponsored</p>
+          <div id="ad-slot-article-en" class="min-h-[90px] flex items-center justify-center text-slate-300 text-sm">
+            <!-- ▼ Adsterra native banner code here / ここにAdsterraのネイティブバナー広告コードを貼り付け ▼ -->
+            <span>Ad space</span>
+            <!-- ▲ ここまで ▲ -->
+          </div>
+        </aside>
+
+        <h2>How to Increase Your Take-Home Pay Legally</h2>
+        <h3>Contribute to a traditional 401(k)</h3>
+        <p>Pre-tax 401(k) contributions come out of your paycheck before federal (and usually state) income tax, so every dollar you save costs you less than a dollar in take-home pay. In 2026 you can contribute up to <strong>$24,500</strong> (plus catch-up contributions if you are 50 or older). If you are in the 22% bracket, a $10,000 contribution reduces your federal tax by about $2,200. Always capture the full <strong>employer match</strong>: it is an instant return on your money. Try the 401(k) field above to see the effect on your paycheck.</p>
+        <h3>Use a Traditional or Roth IRA</h3>
+        <p>An <strong>IRA</strong> lets you save on your own. Traditional IRA contributions may be tax-deductible (depending on income and workplace plan coverage), while a <strong>Roth IRA</strong> is funded with after-tax money but grows and can be withdrawn tax-free in retirement. Roth accounts are especially valuable if you expect higher tax rates later.</p>
+        <h3>HSA and FSA accounts</h3>
+        <p>If you have a high-deductible health plan, a <strong>Health Savings Account (HSA)</strong> offers a triple tax advantage: deductible contributions, tax-free growth and tax-free withdrawals for medical expenses. HSA contributions made through payroll also avoid FICA. A <strong>Flexible Spending Account (FSA)</strong> or dependent care FSA similarly reduces taxable wages.</p>
+        <h3>Review your W-4 withholding</h3>
+        <p>A large tax refund means you gave the IRS an interest-free loan. Updating your <strong>Form W-4</strong> (for example, to claim the Child Tax Credit for dependents) increases each paycheck instead of waiting for a refund. Conversely, under-withholding can lead to a bill and penalties, so review it after major life changes.</p>
+        <div class="tip">💡 Tip: Pre-tax savings deliver the biggest benefit when your marginal tax rate is high. Check the "Marginal tax rate" in the results to see what each extra dollar of deductions saves you.</div>
+
+        <h2>Frequently Asked Questions</h2>
+        <div class="space-y-3 faq-list" data-faq-lang="en" style="margin-top:1rem">
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">How much is $75,000 a year after taxes?<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">For a single filer in 2026 with no state income tax and no pre-tax deductions, a $75,000 salary takes home about $61,600 per year, or roughly $5,130 per month and $2,370 per bi-weekly paycheck. That is after about $7,700 of federal income tax and $5,700 of Social Security and Medicare.</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">What is the difference between gross pay and net pay?<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">Gross pay is your total salary before anything is withheld. Net pay (take-home pay) is what remains after federal, state and local income taxes, Social Security, Medicare, and deductions such as 401(k) contributions and health insurance premiums.</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">What is an effective tax rate vs. a marginal tax rate?<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">Your marginal tax rate is the federal bracket that applies to your last dollar of income. Your effective tax rate is your total taxes divided by your gross salary, which is always lower because lower brackets and the standard deduction apply to the first part of your income.</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">Does a 401(k) reduce my take-home pay dollar for dollar?<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">No. Because traditional 401(k) contributions are taken out before income tax, contributing $100 typically reduces your paycheck by only $70 to $80, depending on your federal and state tax brackets. FICA still applies to the contribution.</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">Is bi-weekly pay the same as twice a month?<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">No. Bi-weekly means every two weeks, or 26 paychecks a year. Semi-monthly means twice a month, or 24 paychecks a year. Each bi-weekly paycheck is therefore slightly smaller than a semi-monthly one for the same salary.</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">How accurate is this paycheck calculator?<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">It provides an estimate based on 2026 federal brackets, the standard deduction and FICA rates. Your actual paycheck depends on your W-4 elections, tax credits, health insurance premiums, other benefits, local taxes and your employer's payroll system. Check your pay stub or a tax professional for exact figures.</div>
+          </details>
+          <details class="border border-slate-200 rounded-xl" data-faq>
+            <summary class="faq-q cursor-pointer flex justify-between items-center gap-3 p-4 font-semibold text-navy-800">Is my salary data stored or sent anywhere?<svg class="chev w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9-7 7-7-7"/></svg></summary>
+            <div class="faq-a px-4 pb-4 text-slate-600 leading-relaxed">No. Every calculation runs locally in your browser with JavaScript. Nothing is sent to a server or saved in a database. The share link simply puts your inputs in the URL.</div>
+          </details>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-navy-900 text-navy-100">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 text-sm leading-relaxed">
+      <p class="font-bold text-white mb-2"><span class="lang-en">Disclaimer</span><span class="lang-ja">免責事項</span></p>
+      <p class="lang-en">This calculator provides estimates for informational purposes only and is not tax, legal or financial advice. Results are approximations based on 2026 federal tax brackets, the standard deduction and FICA rates, and do not guarantee the amounts on your actual pay stub, W-2 or tax return. Tax credits, itemized deductions, benefits and local rules are not fully reflected. Consult a qualified tax professional before making decisions.</p>
+      <p class="lang-ja">本シミュレーターの計算結果は参考用の概算であり、実際の給与明細の金額・源泉徴収税額・年末調整・確定申告の結果を保証するものではありません。社会保険料は協会けんぽ東京支部等の代表的な料率、税額は令和7年度税制改正後の制度をもとに簡略化して計算しており、標準報酬月額の等級、健康保険組合の料率、各種控除、前年所得に基づく住民税などは反映していません。税務・社会保険に関する判断は、勤務先・税務署・税理士等の専門家にご確認ください。</p>
+      <p class="mt-3 flex items-start gap-2">
+        <svg class="w-4 h-4 mt-0.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0 1 12 2.944a11.955 11.955 0 0 1-8.618 3.04A12.02 12.02 0 0 0 3 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        <span class="lang-en">Privacy: all calculations run in your browser. No input data is sent to any server, stored, or shared.</span>
+        <span class="lang-ja">プライバシー：計算はすべてブラウザ内で完結します。入力データが外部に送信・保存されることはありません。</span>
+      </p>
+      <p class="mt-6 text-navy-200/70 text-xs">© <span id="year"></span> Take-Home Pay &amp; Income Tax Calculator</p>
+    </div>
+  </footer>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-navy-800 text-white text-sm px-4 py-2 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity z-50" role="status"></div>
+
+  <script src="js/app.js" defer></script>
+</body>
+</html>

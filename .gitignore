@@ -1,0 +1,9 @@
+# Local preview server (not needed on Cloudflare Workers / Pages)
+serve.ps1
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
